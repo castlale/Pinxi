@@ -1,0 +1,601 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#f6f7f2" />
+    <meta
+      name="description"
+      content="拼汐 PINXI：一款在浏览器本地运行的自由拼图工作台。原像素摆放、虚线吸附、四角缩放、自由导出。"
+    />
+    <title>拼汐 PINXI · 自由拼图工作台</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script defer src="src/core.js"></script>
+    <script defer src="src/render.js"></script>
+    <script defer src="src/samples.js"></script>
+    <script defer src="src/app.js"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#stageCanvas">跳到拼图画布</a>
+
+    <svg class="icon-sprite" aria-hidden="true">
+      <symbol id="i-plus" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" />
+      </symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24">
+        <path d="M9 7 4 12l5 5" />
+        <path d="M4 12h10a6 6 0 0 1 6 6v1" />
+      </symbol>
+      <symbol id="i-redo" viewBox="0 0 24 24">
+        <path d="m15 7 5 5-5 5" />
+        <path d="M20 12H10a6 6 0 0 0-6 6v1" />
+      </symbol>
+      <symbol id="i-download" viewBox="0 0 24 24">
+        <path d="M12 3v12m-4.5-4.5L12 15l4.5-4.5" />
+        <path d="M4 16v4h16v-4" />
+      </symbol>
+      <symbol id="i-close" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M18 6 6 18" />
+      </symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24">
+        <path d="M5 12h14" />
+      </symbol>
+      <symbol id="i-fit" viewBox="0 0 24 24">
+        <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />
+      </symbol>
+      <symbol id="i-magnet" viewBox="0 0 24 24">
+        <path d="M6 4H3v9a9 9 0 0 0 18 0V4h-3v9a6 6 0 0 1-12 0V4z" />
+        <path d="M3 9h3M18 9h3" />
+      </symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
+      </symbol>
+      <symbol id="i-chevron-up" viewBox="0 0 24 24">
+        <path d="m6 15 6-6 6 6" />
+      </symbol>
+      <symbol id="i-chevron-down" viewBox="0 0 24 24">
+        <path d="m6 9 6 6 6-6" />
+      </symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="5" y="11" width="14" height="10" rx="2.5" />
+        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z" />
+        <path d="m8.5 12 2.4 2.4 4.6-5" />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24">
+        <path d="m5 12 4.5 4.5L19 7" />
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 11v6M12 7.5v.2" />
+      </symbol>
+      <symbol id="i-spark" viewBox="0 0 24 24">
+        <path d="M12 3c.7 5.2 3.8 8.3 9 9-5.2.7-8.3 3.8-9 9-.7-5.2-3.8-8.3-9-9 5.2-.7 8.3-3.8 9-9z" />
+      </symbol>
+      <symbol id="i-cursor" viewBox="0 0 24 24">
+        <path d="M5 3l14 8-6 1.6L10.4 19z" />
+      </symbol>
+    </svg>
+
+    <header class="topbar">
+      <div class="brand" aria-label="拼汐 PINXI">
+        <svg class="brand-mark" viewBox="0 0 44 44" aria-hidden="true">
+          <rect width="44" height="44" rx="13" fill="#0B2638" />
+          <rect x="8" y="8" width="13" height="13" rx="4" fill="#FF744F" />
+          <rect x="23" y="8" width="13" height="13" rx="4" fill="#F3F7F4" />
+          <rect x="8" y="23" width="13" height="13" rx="4" fill="#66DDD2" />
+          <rect x="25" y="25" width="9" height="9" rx="3" fill="#FFD166" />
+        </svg>
+        <div class="brand-words">
+          <span class="brand-name">拼汐</span>
+          <span class="brand-latin">PINXI</span>
+        </div>
+      </div>
+
+      <div class="project-line">
+        <span class="project-dot" aria-hidden="true"></span>
+        <input
+          id="projectName"
+          class="project-name"
+          type="text"
+          value="未命名拼图"
+          aria-label="工程名称"
+          maxlength="36"
+          spellcheck="false"
+          autocomplete="off"
+        />
+        <span class="project-note">按原比例自动拼图</span>
+      </div>
+
+      <div class="top-actions">
+        <div class="history-group" role="group" aria-label="编辑历史">
+          <button id="undoBtn" class="icon-button" type="button" aria-label="撤销" title="撤销 · Ctrl+Z" disabled>
+            <svg class="icon" aria-hidden="true"><use href="#i-undo"></use></svg>
+          </button>
+          <button id="redoBtn" class="icon-button" type="button" aria-label="重做" title="重做 · Ctrl+Shift+Z" disabled>
+            <svg class="icon" aria-hidden="true"><use href="#i-redo"></use></svg>
+          </button>
+        </div>
+        <span class="privacy-note">
+          <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+          本地处理 · 不上传
+        </span>
+        <button id="mobileTrayToggle" class="button-quiet mobile-only" type="button" aria-controls="trayPanel" aria-expanded="false">
+          素材
+        </button>
+        <button id="mobileInspectorToggle" class="button-quiet mobile-only" type="button" aria-controls="inspectorPanel" aria-expanded="false">
+          属性
+        </button>
+        <button id="openExport" class="button-export" type="button" disabled>
+          <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+          <span>导出拼图</span>
+        </button>
+      </div>
+    </header>
+
+    <div id="mobileScrim" class="mobile-scrim" hidden></div>
+
+    <div class="workbench">
+      <aside id="trayPanel" class="tray panel" aria-label="素材盒">
+        <header class="panel-heading">
+          <div>
+            <h2>素材盒</h2>
+            <p>先预览，再把喜欢的拖上画布</p>
+          </div>
+          <span id="sourceCount" class="count-badge" aria-label="素材数量">0</span>
+          <button class="icon-button drawer-close mobile-only" type="button" data-close-drawer aria-label="关闭素材盒">
+            <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+          </button>
+        </header>
+
+        <button class="add-photos js-add-photo" type="button">
+          <span class="add-photos-icon" aria-hidden="true">
+            <svg class="icon"><use href="#i-plus"></use></svg>
+          </span>
+          <span class="add-photos-copy">
+            <strong>添加照片</strong>
+            <small>可一次选择多张 · 也可拖文件进来</small>
+          </span>
+        </button>
+
+        <div id="trayList" class="tray-list" aria-label="已导入素材"></div>
+
+        <div id="trayEmpty" class="tray-empty">
+          <svg class="tray-empty-art" viewBox="0 0 150 106" aria-hidden="true">
+            <rect x="23" y="23" width="94" height="59" rx="11" fill="#FFFFFF" stroke="#C9D6D4" stroke-width="1.5" transform="rotate(-7 70 52)" />
+            <rect x="34" y="26" width="94" height="59" rx="11" fill="#E1F3EF" stroke="#9DC9C2" stroke-width="1.5" transform="rotate(5 81 55)" />
+            <circle cx="55" cy="46" r="7" fill="#FFB38F" />
+            <path d="M42 74 61 56l13 11 10-8 16 15z" fill="#67CFC4" />
+            <circle cx="115" cy="28" r="12" fill="#FF744F" />
+            <path d="M115 22v12M109 28h12" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" />
+          </svg>
+          <strong>素材盒还空着</strong>
+          <p>拖照片进来，或点「添加照片」。先在素材盒预览，再拖到画布上。</p>
+          <button class="text-button js-sample" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>
+            用三张示例先试试
+          </button>
+        </div>
+
+        <footer class="tray-footer">
+          <span class="tiny-mark" aria-hidden="true"></span>
+          <p>拖到画布或双击素材，按原比例自动拼图。手动调整后按 A 重新排列。</p>
+        </footer>
+      </aside>
+
+      <main class="workspace">
+        <section id="stage" class="stage" aria-label="拼图画布区域">
+          <canvas
+            id="stageCanvas"
+            class="stage-canvas"
+            tabindex="0"
+            aria-label="拼图画布。从素材盒拖入照片，拖动照片移动位置，拖四角缩放，按住 Alt 暂时关闭吸附。"
+          ></canvas>
+
+          <div class="stage-head">
+            <span class="stage-tag"><span class="live-dot" aria-hidden="true"></span>拼图画布</span>
+            <span id="stageCount" class="stage-count">空白</span>
+          </div>
+
+          <div id="emptyState" class="empty-state">
+            <div class="empty-copy">
+              <h1>把照片放进来，<br />让接缝刚好对齐。</h1>
+              <p class="empty-lede">
+                从素材盒拖入照片，拼汐会按宽高比自动排列。想自己摆放，直接拖动照片即可。按 A 可以重新自动拼图。
+              </p>
+              <div class="empty-actions">
+                <button class="button-primary js-add-photo" type="button">
+                  <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+                  添加照片
+                </button>
+                <button class="button-ghost js-sample" type="button">
+                  <svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>
+                  看看示例布局
+                </button>
+              </div>
+              <p class="empty-local">
+                <svg class="icon" aria-hidden="true"><use href="#i-shield"></use></svg>
+                照片在本机生成轻量预览，不上传、不需要登录。
+              </p>
+            </div>
+
+            <div class="empty-art" aria-hidden="true">
+              <svg viewBox="0 0 360 320" role="presentation">
+                <defs>
+                  <linearGradient id="art-sky" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#263569" />
+                    <stop offset=".52" stop-color="#B85B83" />
+                    <stop offset="1" stop-color="#FFC785" />
+                  </linearGradient>
+                  <linearGradient id="art-warm" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#592D67" />
+                    <stop offset=".55" stop-color="#F27E7E" />
+                    <stop offset="1" stop-color="#FFD49A" />
+                  </linearGradient>
+                  <linearGradient id="art-cool" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0" stop-color="#0A344F" />
+                    <stop offset=".6" stop-color="#11828B" />
+                    <stop offset="1" stop-color="#7BD8C2" />
+                  </linearGradient>
+                  <clipPath id="clip-wide"><rect x="51" y="18" width="258" height="145" rx="4" /></clipPath>
+                  <clipPath id="clip-warm"><rect x="51" y="163" width="129" height="129" rx="3" /></clipPath>
+                  <clipPath id="clip-cool"><rect x="180" y="163" width="129" height="129" rx="3" /></clipPath>
+                  <filter id="art-shadow" x="-30%" y="-30%" width="160%" height="180%">
+                    <feDropShadow dx="0" dy="12" stdDeviation="10" flood-color="#061522" flood-opacity=".48" />
+                  </filter>
+                </defs>
+
+                <g filter="url(#art-shadow)">
+                  <rect x="51" y="18" width="258" height="145" rx="4" fill="url(#art-sky)" />
+                  <g clip-path="url(#clip-wide)">
+                    <circle cx="236" cy="78" r="24" fill="#FFE4AA" />
+                    <path d="M51 116c41-23 67-14 101 9 27 18 70 13 94-8 24-20 47-22 63-15v61H51z" fill="#0C3653" opacity=".82" />
+                    <path d="M51 131c54-18 84 7 120 15 39 9 80-5 138-21v38H51z" fill="#08253D" opacity=".9" />
+                  </g>
+                  <rect x="51" y="163" width="129" height="129" rx="3" fill="url(#art-warm)" />
+                  <g clip-path="url(#clip-warm)">
+                    <circle cx="131" cy="213" r="27" fill="#FFE9BE" opacity=".92" />
+                    <path d="M51 251c39-25 61 6 89 12 17 4 31-6 40-18v47H51z" fill="#963D68" opacity=".8" />
+                    <path d="M51 274c32-17 56 2 81 8 24 5 38 9 48 10H51z" fill="#462649" opacity=".9" />
+                  </g>
+                  <rect x="180" y="163" width="129" height="129" rx="3" fill="url(#art-cool)" />
+                  <g clip-path="url(#clip-cool)">
+                    <circle cx="264" cy="210" r="21" fill="#FFE3B2" opacity=".95" />
+                    <path d="M180 244c23-26 46-23 65-3 19 20 37 25 64 3v48h-129z" fill="#0A4D68" opacity=".82" />
+                    <path d="M180 259c31-17 47 7 72 17 24 9 39-1 57-12" fill="none" stroke="#9DF2DB" stroke-width="2.4" opacity=".7" />
+                    <path d="M185 281c24-8 43 7 68 10 22 3 38-1 56-9" fill="none" stroke="#8AE8D9" stroke-width="1.7" opacity=".45" />
+                  </g>
+                </g>
+
+                <!-- Center alignment guides -->
+                <path d="M180 4v76" fill="none" stroke="#67F1DF" stroke-width="1.5" stroke-dasharray="5 5" opacity=".78" />
+                <path d="M180 239v69" fill="none" stroke="#67F1DF" stroke-width="1.5" stroke-dasharray="5 5" opacity=".65" />
+                <path d="M33 176h35" fill="none" stroke="#67F1DF" stroke-width="1.5" stroke-dasharray="5 5" opacity=".65" />
+                <path d="M312 176h17" fill="none" stroke="#67F1DF" stroke-width="1.5" stroke-dasharray="5 5" opacity=".65" />
+
+                <!-- Selected right tile with corner handles -->
+                <rect x="180" y="163" width="129" height="129" rx="3" fill="none" stroke="#FFD166" stroke-width="1.8" />
+                <g fill="#FFD166" stroke="#0B2233" stroke-width="1.5">
+                  <rect x="175" y="158" width="10" height="10" rx="2.5" />
+                  <rect x="304" y="158" width="10" height="10" rx="2.5" />
+                  <rect x="304" y="287" width="10" height="10" rx="2.5" />
+                  <rect x="175" y="287" width="10" height="10" rx="2.5" />
+                </g>
+                <g transform="translate(183 251) rotate(-28)">
+                  <path d="M0 0h67" stroke="#67F1DF" stroke-width="1.5" stroke-dasharray="4 5" opacity=".7" />
+                </g>
+                <g transform="translate(225 302)">
+                  <rect x="-35" y="-6" width="70" height="25" rx="8" fill="#051926" />
+                  <text x="0" y="12" text-anchor="middle" fill="#F2FAFA" font-family="Bahnschrift, 'Microsoft YaHei UI', sans-serif" font-size="12" font-weight="600">800 × 800</text>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <div class="stage-bottom-hint" aria-hidden="true">
+            <span><b>拖动</b> 移动</span>
+            <span><b>四角</b> 等比缩放</span>
+            <span><b>空格</b> 平移画布</span>
+            <span><b>Alt</b> 暂避吸附</span>
+          </div>
+
+          <div class="stage-dock">
+              <button id="snapToggle" class="dock-button snap-toggle" type="button" aria-pressed="true" title="切换自动吸附（移动与缩放时按住 Alt 可临时暂停）">
+              <svg class="icon" aria-hidden="true"><use href="#i-magnet"></use></svg>
+              <span id="snapLabel">吸附开启</span>
+              <span class="snap-led" aria-hidden="true"></span>
+            </button>
+            <span class="dock-divider" aria-hidden="true"></span>
+            <div class="zoom-group" role="group" aria-label="视图缩放">
+              <button id="zoomOut" class="dock-icon" type="button" aria-label="缩小预览" title="缩小预览">
+                <svg class="icon" aria-hidden="true"><use href="#i-minus"></use></svg>
+              </button>
+              <button id="zoomReadout" class="zoom-readout" type="button" title="预览比例。点击回到 100%">100%</button>
+              <button id="zoomIn" class="dock-icon" type="button" aria-label="放大预览" title="放大预览">
+                <svg class="icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+              </button>
+              <button id="zoomFit" class="dock-icon" type="button" aria-label="适应全部照片" title="适应全部照片">
+                <svg class="icon" aria-hidden="true"><use href="#i-fit"></use></svg>
+              </button>
+            </div>
+          </div>
+
+          <input
+            id="fileInput"
+            class="visually-hidden"
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/gif,image/bmp,image/avif,image/*"
+            multiple
+            tabindex="-1"
+            aria-hidden="true"
+          />
+        </section>
+      </main>
+
+      <aside id="inspectorPanel" class="inspector panel" aria-label="属性面板">
+        <header class="panel-heading inspector-heading">
+          <div>
+            <h2 id="inspectorTitle">画布总览</h2>
+            <p id="inspectorSubtitle">所有照片的边界，就是导出边界</p>
+          </div>
+          <button class="icon-button drawer-close mobile-only" type="button" data-close-drawer aria-label="关闭属性面板">
+            <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+          </button>
+        </header>
+
+        <div class="inspector-scroll">
+          <section id="overviewPanel" aria-label="画布总览">
+            <div class="board-card">
+              <div class="board-card-head">
+                <span>导出边界 <em>100%</em></span>
+                <svg class="icon" aria-hidden="true"><use href="#i-fit"></use></svg>
+              </div>
+              <div class="board-numbers" aria-live="polite">
+                <span id="overviewW">—</span>
+                <small>×</small>
+                <span id="overviewH">—</span>
+                <small>px</small>
+              </div>
+              <p id="overviewCaption">等照片上板后，这里会实时量出成品尺寸。</p>
+            </div>
+
+            <div class="overview-stats">
+              <div>
+                <span>已上板</span>
+                <strong id="overviewPlaced">0</strong>
+              </div>
+              <div>
+                <span>素材盒</span>
+                <strong id="overviewSources">0</strong>
+              </div>
+            </div>
+
+            <section class="guide-card">
+              <h3>怎么对齐</h3>
+              <div class="guide-row">
+                <span class="guide-swatch guide-swatch-aqua" aria-hidden="true"></span>
+                <p><strong>移动或缩放，都能吸。</strong>拖动照片或四角靠近其他照片的边线、中线，会出现青色虚线，松手就接上；按住 Alt 可暂避。</p>
+              </div>
+              <div class="guide-row">
+                <span class="guide-swatch guide-swatch-sun" aria-hidden="true"></span>
+                <p><strong>拖角或改尺寸，都认原图比例。</strong>锁定时，拉动四角或改 W / H 的任一边，另一边会按原图比例自动算好；整数像素取到最近值。</p>
+              </div>
+              <div class="guide-row">
+                <span class="guide-swatch guide-swatch-paper" aria-hidden="true"></span>
+                <p><strong>屏幕轻量预览，导出还原真实像素。</strong>导入只进素材盒；屏幕最多用 1280 px 轻量预览，导出再从原图重绘，不拿预览充数。</p>
+              </div>
+            </section>
+
+            <div class="empty-nudge">
+              <svg class="icon" aria-hidden="true"><use href="#i-spark"></use></svg>
+              <p>第一次用？添加照片，或点画布上的示例按钮。选中照片后，这里会出现位置、尺寸和图层控制。</p>
+            </div>
+          </section>
+
+          <section id="selectedPanel" aria-label="选中照片的属性" hidden>
+            <div class="selected-file">
+              <div class="selected-thumb">
+                <img id="selectedThumb" alt="" draggable="false" />
+              </div>
+              <div class="selected-file-copy">
+                <strong id="selectedName" title=""></strong>
+                <span id="selectedSourceMeta"></span>
+              </div>
+            </div>
+
+            <div id="scaleNote" class="scale-note"></div>
+
+            <fieldset class="geometry-fieldset">
+              <legend>位置与尺寸 <span>画板像素 px</span></legend>
+              <div class="geometry-grid">
+                <label class="number-field">
+                  <span>X</span>
+                  <input id="propX" type="number" inputmode="numeric" step="1" aria-label="X 坐标" />
+                </label>
+                <label class="number-field">
+                  <span>Y</span>
+                  <input id="propY" type="number" inputmode="numeric" step="1" aria-label="Y 坐标" />
+                </label>
+                <label class="number-field">
+                  <span>W</span>
+                  <input id="propW" type="number" inputmode="numeric" step="1" min="16" aria-label="宽度" />
+                </label>
+                <label class="number-field">
+                  <span>H</span>
+                  <input id="propH" type="number" inputmode="numeric" step="1" min="16" aria-label="高度" />
+                </label>
+              </div>
+            </fieldset>
+
+            <label class="check-row" for="lockAspect">
+              <input id="lockAspect" type="checkbox" checked />
+              <span class="check-box" aria-hidden="true"><svg class="icon"><use href="#i-check"></use></svg></span>
+              <span class="check-copy">
+                <strong>等比缩放</strong>
+                <small>拖动四角或修改 W / H 时，按原图比例自动联动另一边；关闭后可自由形变。</small>
+              </span>
+            </label>
+
+            <div class="layer-block">
+              <span class="block-label">叠放顺序</span>
+              <div class="layer-buttons">
+                <button id="layerUp" class="button-secondary" type="button">
+                  <svg class="icon" aria-hidden="true"><use href="#i-chevron-up"></use></svg>
+                  上移一层
+                </button>
+                <button id="layerDown" class="button-secondary" type="button">
+                  <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+                  下移一层
+                </button>
+              </div>
+            </div>
+
+            <button id="removeSelected" class="button-danger" type="button">
+              <svg class="icon" aria-hidden="true"><use href="#i-trash"></use></svg>
+              从画布移除
+              <kbd>Delete</kbd>
+            </button>
+          </section>
+        </div>
+
+        <footer class="inspector-footer">
+          <svg class="icon" aria-hidden="true"><use href="#i-info"></use></svg>
+          <p id="inspectorFooterText">拖动或缩放时按住 Alt 可暂避吸附；方向键微调 1 px，Shift + 方向键调 10 px。</p>
+        </footer>
+      </aside>
+    </div>
+
+    <div id="dropVeil" class="drop-veil" aria-hidden="true">
+      <div class="drop-veil-card">
+        <svg class="drop-veil-icon" viewBox="0 0 72 72" aria-hidden="true">
+          <rect x="7" y="18" width="42" height="34" rx="8" fill="#FFD166" transform="rotate(-7 28 35)" />
+          <rect x="22" y="18" width="43" height="35" rx="8" fill="#66DDD2" transform="rotate(6 43 35)" />
+          <circle cx="51" cy="52" r="17" fill="#FF744F" />
+          <path d="M51 44v16M43 52h16" fill="none" stroke="#0B2638" stroke-width="3" stroke-linecap="round" />
+        </svg>
+        <strong>松手，把照片加入素材盒</strong>
+        <p>先在本机生成轻量预览，不会直接塞进画布；原图完整保留，导出时才读取。</p>
+      </div>
+    </div>
+
+    <dialog id="exportDialog" class="export-dialog" aria-labelledby="exportHeading">
+      <div class="export-header">
+        <div>
+          <span class="dialog-kicker">导出拼图</span>
+          <h2 id="exportHeading">按真实像素，把拼图带走。</h2>
+        </div>
+        <button id="closeExport" class="icon-button dialog-close" type="button" aria-label="关闭导出设置">
+          <svg class="icon" aria-hidden="true"><use href="#i-close"></use></svg>
+        </button>
+      </div>
+
+      <div class="export-body">
+        <div class="export-controls">
+          <div class="export-field">
+            <div class="field-head">
+              <label for="pixelScale">输出像素比例</label>
+              <output id="pixelScaleOutput" for="pixelScale">100%</output>
+            </div>
+            <input id="pixelScale" class="range" type="range" min="10" max="100" step="1" value="100" />
+            <div class="preset-row" role="group" aria-label="像素比例快捷选项">
+              <button type="button" class="preset-chip" data-scale="100">100% · 原始尺寸</button>
+              <button type="button" class="preset-chip" data-scale="75">75%</button>
+              <button type="button" class="preset-chip" data-scale="50">50%</button>
+            </div>
+            <p id="pixelHint" class="field-hint">按画板坐标 1:1 绘制，不缩小照片。</p>
+          </div>
+
+          <fieldset class="export-field format-fieldset">
+            <legend>文件格式</legend>
+            <div class="format-options">
+              <label class="format-option">
+                <input type="radio" name="exportFormat" value="image/png" checked />
+                <span class="format-ticket">
+                  <strong>PNG</strong>
+                  <small>无损 · 支持透明</small>
+                </span>
+              </label>
+              <label class="format-option">
+                <input type="radio" name="exportFormat" value="image/jpeg" />
+                <span class="format-ticket">
+                  <strong>JPEG</strong>
+                  <small>有损 · 体积轻</small>
+                </span>
+              </label>
+              <label class="format-option">
+                <input type="radio" name="exportFormat" value="image/webp" />
+                <span class="format-ticket">
+                  <strong>WebP</strong>
+                  <small>有损 · 体积小</small>
+                </span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div id="qualityField" class="export-field is-disabled">
+            <div class="field-head">
+              <label for="encodeQuality">编码品质</label>
+              <output id="encodeQualityOutput" for="encodeQuality">90%</output>
+            </div>
+            <input id="encodeQuality" class="range" type="range" min="10" max="100" step="1" value="90" disabled />
+            <p id="qualityHint" class="field-hint">PNG 使用无损压缩，不需要设置编码品质。</p>
+          </div>
+
+          <div class="export-audit">
+            <div class="audit-top">
+              <span>实际输出尺寸</span>
+              <strong id="exportDims">—</strong>
+            </div>
+            <p id="exportAuditDetail"></p>
+            <ul id="exportWarnings" class="export-warnings"></ul>
+            <div id="exportError" class="export-error" role="alert" hidden></div>
+          </div>
+        </div>
+
+        <aside class="export-preview-pane" aria-label="导出预览">
+          <div class="preview-top">
+            <span>成品缩略预览</span>
+            <span id="previewBadge" class="preview-badge">100% 像素</span>
+          </div>
+          <div class="preview-stage">
+            <canvas id="exportPreview" aria-label="当前拼图的缩略预览"></canvas>
+          </div>
+          <dl class="export-facts">
+            <div>
+              <dt>建议文件名</dt>
+              <dd id="exportFilename">—</dd>
+            </div>
+            <div>
+              <dt>实际文件体积</dt>
+              <dd id="exportFileSize">编码完成后显示</dd>
+            </div>
+          </dl>
+          <p class="preview-note">预览只用于看构图。导出会按上面的真实像素重新绘制；透明空隙在 PNG / WebP 中保留，JPEG 中填白。</p>
+        </aside>
+      </div>
+
+      <footer class="export-footer">
+        <p class="export-footnote">文件直接保存到本机下载目录，不经过服务器。</p>
+        <div class="export-actions">
+          <button id="cancelExport" class="button-secondary" type="button">返回调整</button>
+          <button id="confirmExport" class="button-primary confirm-export" type="button">
+            <svg class="icon" aria-hidden="true"><use href="#i-download"></use></svg>
+            <span id="confirmExportLabel">导出 PNG</span>
+          </button>
+        </div>
+      </footer>
+    </dialog>
+
+    <div id="toastRegion" class="toast-region" role="status" aria-live="polite"></div>
+
+    <noscript>
+      <div class="noscript-card">
+        <strong>拼汐需要启用 JavaScript 才能运行。</strong>
+        <p>所有拼图与导出都在你的浏览器本地完成，请启用后刷新页面。</p>
+      </div>
+    </noscript>
+  </body>
+</html>
