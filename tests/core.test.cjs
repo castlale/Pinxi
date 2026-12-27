@@ -4,6 +4,36 @@ const core = require("../src/core.js");
 
 const wide = { id: "wide", x: 0, y: 0, w: 1600, h: 900 };
 
+test("proof joins merge T junctions, count repeated placements and preserve negative offsets", () => {
+  const nodes = [
+    { sourceId: "a", x: -800, y: -900, w: 1600, h: 900 },
+    { sourceId: "b", x: -800, y: 0, w: 800, h: 800 },
+    { sourceId: "b", x: 0, y: 0, w: 800, h: 800 },
+  ];
+  const bounds = core.getBounds(nodes);
+  assert.deepEqual(core.getProofSeams(nodes, bounds, core.getExportDimensions(bounds, 50)), [
+    { vertical: false, at: 450, start: 0, end: 800, maxGap: 800 },
+    { vertical: true, at: 400, start: 450, end: 850, maxGap: 800 },
+  ]);
+});
+
+test("proof never closes existing space or treats a corner as a shared edge", () => {
+  for (const [x, y] of [[161, 0], [160, 90], [285, 35]]) {
+    const nodes = [{ x: 0, y: 0, w: 160, h: 90 }, { x, y, w: 160, h: 90 }];
+    const bounds = core.getBounds(nodes);
+    assert.deepEqual(core.getProofSeams(nodes, bounds, core.getExportDimensions(bounds, 10)), []);
+  }
+  assert.deepEqual(core.getProofSeams([], null, {}), []);
+});
+
+test("partial vertical joins stay within the shared run and the narrower photo", () => {
+  const nodes = [{ x: 0, y: 0, w: 80, h: 160 }, { x: 80, y: 32, w: 17, h: 56 }];
+  const bounds = core.getBounds(nodes);
+  assert.deepEqual(core.getProofSeams(nodes, bounds, core.getExportDimensions(bounds, 100)), [
+    { vertical: true, at: 80, start: 32, end: 88, maxGap: 34 },
+  ]);
+});
+
 test("bounds wrap every photo, including negative positions", () => {
   const nodes = [
     { id: "a", x: 0, y: 0, w: 1600, h: 900 },

@@ -1,0 +1,137 @@
+/* Proofing keeps metadata, controls and status outside the image. */
+#openProof {
+  min-height: 32px;
+  border: 1px solid #55938e;
+  border-radius: 7px;
+  padding: 4px 11px;
+  color: #d6fff5;
+  background: #163f50;
+  font-weight: 600;
+  font-size: 13px;
+}
+#openProof:hover { border-color: #abf3e7 }
+.preview-top { flex-wrap: wrap }
+
+#proofDialog {
+  --warm: #ffac70;
+  --paper: #f7f6f1;
+  --soft: #bbbbb8;
+  --hair: #404143;
+  --numbers: "Cascadia Mono", Consolas, monospace;
+  width: 100%; max-width: none;
+  height: 100%; max-height: none;
+  padding: 0; border: none; margin: 0;
+  color-scheme: dark; color: var(--paper);
+  font: 14px/1.5 var(--font-ui);
+  background: #0c0d0f;
+  overscroll-behavior: contain;
+}
+#proofDialog::backdrop { background: #0c0d0f }
+.proof-shell {
+  width: min(100%, 1720px); min-height: 100%; margin: auto;
+  padding: 0 clamp(14px, 3.4vw, 75px);
+  display: grid; grid-template-rows: auto minmax(226px, 1fr) auto auto auto;
+}
+.proof-header, .proof-footer, .proof-controls, .proof-info,
+.proof-brand, .proof-gaps, .proof-modes {
+  display: flex; align-items: center; gap: 16px;
+}
+.proof-header, .proof-info, .proof-footer, .proof-controls { justify-content: space-between }
+.proof-header { min-height: 72px; display: grid; grid-template-columns: 1fr minmax(0, 1fr) 1fr }
+.proof-brand { gap: 9px; white-space: nowrap }
+.proof-brand svg { color: var(--warm) }
+.proof-brand h2 { font-size: 18px; font-weight: 600; margin: 0 }
+.proof-brand h2 span { color: var(--soft); letter-spacing: .16em; font-weight: 400; font-size: 13px; margin-left: 9px }
+#proofName { text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .07em }
+#proofSave { justify-self: end; font-weight: 600; white-space: nowrap }
+#proofDialog button {
+  color: inherit; display: inline-flex; align-items: center; justify-content: center;
+  gap: 7px; background: transparent; border: 0; padding: 0; font: inherit;
+  min-height: 38px; border-radius: 0; cursor: pointer; white-space: nowrap;
+  touch-action: manipulation; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+#proofDialog button:disabled { opacity: .5; cursor: default }
+#proofDialog button:enabled:hover,
+#proofDialog button[aria-pressed="true"], #proofDialog[aria-busy="true"] #proofSave { color: var(--warm) }
+#proofDialog :focus-visible, #proofStage:has(input:focus-visible) {
+  outline: 2px solid var(--warm); outline-offset: 3px;
+}
+.proof-images {
+  position: relative; min-width: 0; min-height: 0;
+  display: grid; place-items: center; contain: size;
+}
+#proofStage {
+  --cut: 50%;
+  position: absolute; overflow: hidden;
+  background: repeating-conic-gradient(#2b2c2e 0 25%, #37383a 0 50%) 0/20px 20px;
+  user-select: none;
+}
+#proofCanvas { display: block; width: 100%; height: 100%; pointer-events: none }
+#proofStage.is-split { cursor: ew-resize; touch-action: none }
+#proofStage.is-actual { cursor: grab; touch-action: none }
+#proofStage.is-actual:active { cursor: grabbing }
+#proofStage.is-tone::before {
+  position: absolute; content: ""; inset: 0 auto 0 0; width: var(--cut);
+  backdrop-filter: grayscale(1); pointer-events: none;
+}
+#proofSplit { opacity: 0; pointer-events: none; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0 }
+.proof-divider {
+  display: none; position: absolute; inset: 0 auto 0 var(--cut);
+  width: 2px; transform: translateX(-1px); align-items: center;
+  background: var(--paper); box-shadow: 0 0 3px #0008;
+}
+.is-split .proof-divider { display: flex }
+.proof-divider span {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  display: grid; place-items: center; width: 40px; height: 40px;
+  font: 20px/1 var(--font-ui); color: #0c0d0f;
+  background: var(--paper); border-radius: 50%; box-shadow: 0 1px 8px #0004;
+}
+.proof-info, .proof-footer { color: var(--soft); font-size: 13px; min-height: 52px; flex-wrap: wrap; gap: 0 12px }
+#proofDimensions, .proof-gaps span { font: 12px/1.5 var(--numbers); color: var(--soft) }
+.proof-controls { padding: 14px 0 10px; border-top: 1px solid var(--hair); flex-wrap: wrap }
+.proof-modes { gap: clamp(15px,2.6vw,42px) }
+.proof-modes [aria-pressed="true"] { box-shadow: inset 0 -2px var(--warm) }
+.proof-gaps { gap: 6px; flex-wrap: wrap }
+#proofJoint { min-height: 34px; max-width: 160px; color: var(--paper); padding: 4px 5px; background: #18191b; border: 1px solid var(--hair); font-size: 13px }
+#proofJoint:disabled { appearance: none; background: none; border-color: transparent; opacity: 1 }
+#proofDialog .proof-gaps button { min-width: 36px; font: 14px var(--numbers); border-radius: 50% }
+#proofDialog .proof-gaps [aria-pressed="true"] { box-shadow: inset 0 0 0 1px currentColor }
+#proofDialog #proofHold { touch-action: none }
+#proofFeedback { overflow-wrap: anywhere }
+.proof-footer { padding: 5px 0 10px }
+
+@media (max-width: 930px) {
+  .proof-controls { gap: 6px 22px; padding-block: 8px }
+  .proof-modes { order: 2; width: 100%; justify-content: center; gap: 40px }
+  .proof-header { min-height: 57px }
+}
+@media (max-width: 550px) {
+  .proof-header { grid-template-columns: auto minmax(0,1fr) auto; gap: 9px }
+  .proof-brand svg { width: 21px }
+  .proof-brand h2 { font-size: 15px }
+  .proof-brand h2 span { display: none }
+  .proof-info { font-size: 12px }
+  .proof-footer { font-size: 12px; padding: 0 0 10px }
+  #proofStatus { order: 2; width: 100%; margin-bottom: 6px }
+  .proof-controls { font-size: 13px; gap: 4px 8px }
+  .proof-modes { width: auto; gap: 14px; order: 1 }
+  #proofHold { order: 2; margin-left: auto }
+  .proof-gaps { width: 100%; gap: 2px; justify-content: space-between }
+  #proofJoint { max-width: calc(100% - 196px); font-size: 12px; padding-inline: 1px }
+  #proofDialog .proof-gaps button { min-width: 32px; min-height: 32px; font-size: 12px }
+}
+@media (max-width: 380px) {
+  .proof-modes { justify-content: space-between; width: 100% }
+  #proofHold { margin: 0 auto }
+}
+@media (max-height: 460px) and (min-width: 551px) {
+  .proof-shell { grid-template-rows: auto minmax(118px, 1fr) auto auto auto }
+  .proof-header, .proof-footer, .proof-info { min-height: 36px; padding: 0 }
+  .proof-controls { padding: 0; gap: 0 12px }
+  #proofDialog button { min-height: 34px }
+}
+@media (forced-colors: active) {
+  #proofDialog [aria-pressed="true"] { outline: 2px solid Highlight }
+  .proof-divider { border-left: 2px solid CanvasText }
+}

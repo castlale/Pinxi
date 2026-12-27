@@ -477,6 +477,45 @@ img {
   white-space: nowrap;
 }
 
+.tray-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+#trayDetails {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  margin-block: -3px;
+  padding: 0 7px;
+  min-height: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+#trayDetails:hover {
+  background: var(--surface);
+}
+
+#trayDetails .icon {
+  width: 13px;
+  height: 13px;
+}
+
+#trayDetails[aria-expanded="true"] .icon {
+  transform: rotate(180deg);
+}
+
+/* Keep the photos and their placement controls still while comparing metadata. */
+.tray-list.is-compact :is(.tray-meta, .tray-preview) {
+  visibility: hidden;
+}
+
 .tray-list {
   flex: 1;
   min-height: 0;

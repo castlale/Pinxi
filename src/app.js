@@ -45,7 +45,7 @@
   const EXPORT_MAX_AREA = 268000000;
   const DEFAULT_PROJECT = "我的拼图";
   const DEFAULT_FOOTER = "拖动或缩放时按住 Alt 可暂避吸附；方向键微调 1 px，Shift + 方向键调 10 px。";
-  const OVERVIEW_FOOTER = "原图只在本机保留、不上传。屏幕用轻量预览；导出时读取原图按画板重绘。";
+  const OVERVIEW_FOOTER = "原图只在本机保留、不上传。排图用轻量预览，校片和导出从原图绘制。";
   const HANDLE_HIT_RADIUS = 12;
   const PREVIEW_WEBP_QUALITY = 82;
   const THUMBNAIL_MAX_SIDE = 160;
@@ -503,6 +503,7 @@
   function renderTray() {
     const sources = Array.from(state.sources.values());
     byId("sourceCount").textContent = String(sources.length);
+    byId("trayDetails").hidden = sources.length === 0;
     byId("trayEmpty").hidden = sources.length > 0;
     const list = byId("trayList");
     list.hidden = sources.length === 0;
@@ -551,7 +552,7 @@
       const previewFlag = document.createElement("span");
       previewFlag.className = "tray-preview";
       previewFlag.textContent = `预览 ${source.preview.width}×${source.preview.height}`;
-      previewFlag.title = `屏幕只使用压缩后的轻量预览（显示 ${source.preview.width} × ${source.preview.height} px）。原图完整保留，只在导出时读取。`;
+      previewFlag.title = `画布使用轻量预览（显示 ${source.preview.width} × ${source.preview.height} px）。校片和导出时读取原图。`;
       flags.append(badge, previewFlag);
       info.appendChild(flags);
 
@@ -1362,6 +1363,7 @@
   function onWindowDragEnter(event) {
     if (!hasFilePayload(event)) return;
     event.preventDefault();
+    if (byId("proofDialog").open) return;
     fileDragDepth += 1;
     document.body.classList.add("file-dragging");
   }
@@ -1383,7 +1385,7 @@
     event.preventDefault();
     fileDragDepth = 0;
     document.body.classList.remove("file-dragging");
-    if (state.exporting) return;
+    if (state.exporting || byId("proofDialog").open) return;
     const files = event.dataTransfer && event.dataTransfer.files;
     if (files && files.length) ingestFiles(files);
   }
@@ -1534,6 +1536,7 @@
       errorBox.hidden = true;
     }
     const confirm = byId("confirmExport");
+    byId("openProof").disabled = Boolean(problem) || state.exporting;
     if (!state.exporting) {
       confirm.disabled = Boolean(problem);
       byId("confirmExportLabel").textContent = `导出 ${info.label}`;
@@ -1566,6 +1569,8 @@
 
   function setExportBusy(busy) {
     state.exporting = busy;
+    byId("openProof").disabled = busy;
+    $(".export-controls").inert = busy;
     const confirm = byId("confirmExport");
     confirm.classList.toggle("is-busy", busy);
     byId("closeExport").disabled = busy;
@@ -1581,6 +1586,67 @@
 
   function nextPaint() {
     return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.style.display = "none";
+    document.body.appendChild(anchor);
+    try {
+      anchor.click();
+    } finally {
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 120000);
+    }
+  }
+
+  async function openProof() {
+    const bounds = getBounds(state.nodes);
+    if (!bounds || state.exporting || !byId("exportDialog").open) return;
+    const dims = getExportDimensions(bounds, state.exportScale);
+    if (exportLimitProblem(dims)) return;
+    const info = checkedFormat();
+    const title = baseName();
+    const nodes = state.nodes.map(cloneNode);
+    const { overlaps } = auditLayout(nodes, Array.from(state.sources.values()));
+    const quality = Number(byId("encodeQuality").value);
+    const errorBox = byId("exportError");
+    errorBox.hidden = true;
+    setExportBusy(true);
+    byId("confirmExportLabel").textContent = "正在读取原图…";
+    try {
+      await nextPaint();
+      const canvas = await Render.createExportCanvas({
+        width: dims.width, height: dims.height, bounds, nodes, sourcesById: state.sources, mimeType: info.mime,
+      });
+      try {
+        globalThis.PinxiProof.open({
+          canvas, title, info, quality, overlaps,
+          seams: overlaps ? [] : Core.getProofSeams(nodes, bounds, dims),
+          save(blob) {
+            const filename = `${title}.${info.ext}`;
+            downloadBlob(blob, filename);
+            byId("exportDialog").close();
+            showToast(`已生成 ${filename} · ${dims.width} × ${dims.height} px · ${formatBytes(blob.size)}`, "success", 5200);
+          },
+        });
+      } catch (error) {
+        canvas.width = canvas.height = 0;
+        throw error;
+      }
+    } catch (error) {
+      errorBox.textContent = `无法校片：${error.message}。请尝试降低输出像素比例。`;
+      errorBox.hidden = false;
+    } finally {
+      setExportBusy(false);
+      byId("confirmExport").disabled = false;
+      byId("confirmExportLabel").textContent = `导出 ${info.label}`;
+      byId("exportFileSize").textContent = "编码完成后显示";
+      if (!byId("proofDialog").open) byId("openProof").focus();
+    }
   }
 
   async function confirmExport() {
@@ -1625,15 +1691,7 @@
       }
       if (!blob) throw new Error("浏览器没有返回图像数据");
       const filename = `${baseName()}.${info.ext}`;
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = filename;
-      anchor.style.display = "none";
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 120000);
+      downloadBlob(blob, filename);
       state.exporting = false;
       setExportBusy(false);
       byId("exportFileSize").textContent = formatBytes(blob.size);
@@ -1661,6 +1719,14 @@
   /* ───────────────────────────── event wiring ───────────────────────────── */
 
   function wireEvents() {
+    const trayDetails = byId("trayDetails");
+    trayDetails.addEventListener("click", () => {
+      const compact = byId("trayList").classList.toggle("is-compact");
+      trayDetails.setAttribute("aria-expanded", String(!compact));
+      trayDetails.setAttribute("aria-label", compact ? "展开素材详情" : "收起素材详情");
+      $("span", trayDetails).textContent = compact ? "详情" : "收起";
+    });
+
     window.addEventListener("resize", () => {
       const changed = resizeStageCanvas();
       if (changed) {
@@ -1729,6 +1795,11 @@
     byId("undoBtn").addEventListener("click", undo);
     byId("redoBtn").addEventListener("click", redo);
     byId("openExport").addEventListener("click", openExportDialog);
+    byId("openProof").addEventListener("click", openProof);
+    byId("proofDialog").addEventListener("close", () => {
+      if (byId("exportDialog").open) byId("openProof").focus();
+      else byId("openExport").focus();
+    });
 
     // Tray
     const trayList = byId("trayList");

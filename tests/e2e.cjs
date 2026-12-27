@@ -323,7 +323,11 @@ async function dragScreen(from, to, options) {
 }
 
 async function clickSelector(selector) {
-  await evaluate(`(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) throw new Error('missing ${selector}'); el.click(); })()`);
+  await call((query) => {
+    const el = document.querySelector(query);
+    if (!el) throw new Error("missing " + query);
+    el.click();
+  }, selector);
 }
 
 async function loadSample() {
@@ -725,6 +729,7 @@ async function main() {
   check(initial.emptyHidden === false, "初始显示空画布引导");
   check(initial.exportDisabled === true, "空画布禁止导出");
   check(initial.trayEmptyHidden === false, "初始素材盒显示空状态");
+  check(await evaluate("document.getElementById('trayDetails').hidden"), "空素材盒不提供详情开关");
   check(initial.canvas === true, "主画布 canvas 已加载");
   check(initial.scripts.every((src) => src && src.startsWith("src/")), "仅加载本地脚本，无外链依赖", JSON.stringify(initial.scripts));
   await screenshot("01-empty-desktop");
@@ -755,6 +760,20 @@ async function main() {
   check(sample.placed === "3" && sample.sources === "3" && sample.trayItems.length === 3, "三张示例全部进入素材盒并上板");
   check(sample.trayItems.every((x) => x.thumbLoaded && x.status === "已上板"), "素材盒显示真实预览缩略图与上板状态");
   check(sample.trayItems[0].dims === "1600 × 900 px" && sample.trayItems[1].dims === "800 × 800 px", "素材尺寸保留原始像素元数据");
+  const trayDisclosure = (open) => call((expanded) => {
+    const toggle = document.getElementById("trayDetails");
+    const rows = Array.from(document.querySelectorAll("#trayList .tray-item"));
+    const shown = (element) => Boolean(element.getClientRects().length) && getComputedStyle(element).visibility === "visible";
+    return shown(toggle) && toggle.getAttribute("aria-expanded") === String(expanded) &&
+      rows.length === 3 && rows.every((row) =>
+        [".tray-name", ".tray-dims", ".tray-onboard"].every((selector) => shown(row.querySelector(selector))) &&
+        [".tray-meta", ".tray-preview"].every((selector) => shown(row.querySelector(selector)) === expanded));
+  }, open);
+  check(await trayDisclosure(false), "素材盒默认保留文件名、原尺寸和上板状态");
+  await clickSelector("#trayDetails");
+  check(await trayDisclosure(true), "一次展开所有素材的格式、文件大小和预览尺寸");
+  await clickSelector("#trayDetails");
+  check(await trayDisclosure(false), "收起素材详情仍能核对三张照片状态");
   check(sample.exportDisabled === false, "有照片后可导出");
   check(sample.projectName === "潮汐组画", "示例项目名自动填入");
   console.log(`    当前缩放 ${sample.zoom}；提示：${sample.toast}`);
@@ -1727,6 +1746,38 @@ async function main() {
   }
   check(decoded.width === 320 && decoded.height === 340 && decoded.rgba.equals(expected),
     "自动拼图实际导出的 PNG 与三张原始图片逐像素相同，无缝隙、无错位");
+  await commitInspectorField("projectName", "pinxi-proof");
+  await clickSelector("#openExport");
+  await clickSelector("#openProof");
+  await waitFor(() => evaluate("document.getElementById('proofDialog').open"), 10000, "读取原图校片");
+  check(await call(() => document.getElementById("proofJoint").length === 2 &&
+    document.getElementById("proofSplit").hidden), "从真实横竖边界识别两道接缝，默认整幅不挡画面");
+  await clickSelector("#proofZoom");
+  await clickSelector("#proofDialog [data-gap='12']");
+  await call(() => {
+    const picker = document.getElementById("proofJoint");
+    picker.selectedIndex = 1;
+    picker.dispatchEvent(new Event("change"));
+  });
+  await clickSelector("#proofDialog [data-gap='6']");
+  await clickSelector("#proofDialog [data-mode='joint']");
+  await call(() => document.getElementById("proofSplit").focus());
+  await keyPress("Home", "Home", 36);
+  check(await call(() => document.getElementById("proofSplit").value === "0"), "拖线可用键盘移至画面边缘");
+  await clickSelector("#proofDialog [data-mode='tone']");
+  await clickSelector("#proofSave");
+  const resultProof = decodeRgbaPng((await waitForDownload("pinxi-proof.png")).bytes);
+  for (let y = 0; y < 340; y++) {
+    for (let x = 0; x < 320; x++) {
+      if ((y >= 174 && y < 186) || (y >= 180 && x >= 157 && x < 163)) {
+        expected.writeUInt32BE(0xfdf7e3ff, (y * 320 + x) * 4);
+      }
+    }
+  }
+  check(resultProof.width === 320 && resultProof.height === 340 && resultProof.rgba.equals(expected),
+    "比色时导出仍是彩色 PNG，横缝 12 px、竖缝 6 px 及其他像素全部符合预期");
+  check((await boardSize()) === "320×340" && await call(() => !document.querySelector("dialog[open]")),
+    "校片完成后回到原画板，尺寸保持不变");
   check(cdp.errors.length === 0, "自动拼图及导出期间无 JS 运行时错误", cdp.errors.join("\n"));
 
   console.log(`\n全部通过：${results.length} 项真实浏览器断言。`);

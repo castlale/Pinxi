@@ -327,7 +327,7 @@
   }
 
   /**
-   * Export is the only place that reads full-resolution originals. They are
+   * Export and proofing share this full-resolution compositor. Originals are
    * decoded on demand, one at a time, drawn from the original file, then
    * released. The stage never keeps these full-size decoded bitmaps around.
    */

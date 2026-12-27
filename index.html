@@ -11,9 +11,11 @@
     />
     <title>拼汐 PINXI · 自由拼图工作台</title>
     <link rel="stylesheet" href="styles.css" />
+    <link rel="stylesheet" href="proof.css" />
     <script defer src="src/core.js"></script>
     <script defer src="src/render.js"></script>
     <script defer src="src/samples.js"></script>
+    <script defer src="src/proof.js"></script>
     <script defer src="src/app.js"></script>
   </head>
   <body>
@@ -142,7 +144,14 @@
       <aside id="trayPanel" class="tray panel" aria-label="素材盒">
         <header class="panel-heading">
           <div>
-            <h2>素材盒</h2>
+            <div class="tray-title">
+              <h2>素材盒</h2>
+              <button id="trayDetails" type="button" aria-controls="trayList" aria-expanded="false"
+                aria-label="展开素材详情" title="格式、文件大小和预览尺寸" hidden>
+                <span>详情</span>
+                <svg class="icon" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+              </button>
+            </div>
             <p>先预览，再把喜欢的拖上画布</p>
           </div>
           <span id="sourceCount" class="count-badge" aria-label="素材数量">0</span>
@@ -161,7 +170,7 @@
           </span>
         </button>
 
-        <div id="trayList" class="tray-list" aria-label="已导入素材"></div>
+        <div id="trayList" class="tray-list is-compact" aria-label="已导入素材"></div>
 
         <div id="trayEmpty" class="tray-empty">
           <svg class="tray-empty-art" viewBox="0 0 150 106" aria-hidden="true">
@@ -385,7 +394,7 @@
               </div>
               <div class="guide-row">
                 <span class="guide-swatch guide-swatch-paper" aria-hidden="true"></span>
-                <p><strong>屏幕轻量预览，导出还原真实像素。</strong>导入只进素材盒；屏幕最多用 1280 px 轻量预览，导出再从原图重绘，不拿预览充数。</p>
+                <p><strong>画布轻量预览，校片查看原图。</strong>画布预览长边最多 1280 px。点「导出拼图 → 原图校片」按输出尺寸查看接缝。</p>
               </div>
             </section>
 
@@ -477,7 +486,7 @@
           <path d="M51 44v16M43 52h16" fill="none" stroke="#0B2638" stroke-width="3" stroke-linecap="round" />
         </svg>
         <strong>松手，把照片加入素材盒</strong>
-        <p>先在本机生成轻量预览，不会直接塞进画布；原图完整保留，导出时才读取。</p>
+        <p>先在本机生成轻量预览。校片和导出时读取原图。</p>
       </div>
     </div>
 
@@ -557,7 +566,7 @@
 
         <aside class="export-preview-pane" aria-label="导出预览">
           <div class="preview-top">
-            <span>成品缩略预览</span>
+            <button type="button" id="openProof" aria-haspopup="dialog" aria-controls="proofDialog">原图校片 <span aria-hidden="true">↗</span></button>
             <span id="previewBadge" class="preview-badge">100% 像素</span>
           </div>
           <div class="preview-stage">
@@ -573,7 +582,7 @@
               <dd id="exportFileSize">编码完成后显示</dd>
             </div>
           </dl>
-          <p class="preview-note">预览只用于看构图。导出会按上面的真实像素重新绘制；透明空隙在 PNG / WebP 中保留，JPEG 中填白。</p>
+          <p class="preview-note">缩略图只看构图。进入「原图校片」查看接缝、比较明暗。透明空隙在 PNG / WebP 中保留，JPEG 中填白。</p>
         </aside>
       </div>
 
@@ -587,6 +596,59 @@
           </button>
         </div>
       </footer>
+    </dialog>
+
+    <dialog id="proofDialog" aria-labelledby="proofTitle">
+      <div class="proof-shell">
+        <header class="proof-header">
+          <div class="proof-brand">
+            <svg width="27" height="27" viewBox="0 0 26 26" aria-hidden="true" fill="currentColor">
+              <path d="M1 1h11v24H1zM14 1h11v11H14zM14 14h11v11H14z"/>
+            </svg>
+            <h2 id="proofTitle">拼汐<span>校片</span></h2>
+          </div>
+          <span id="proofName"></span>
+          <button type="button" id="proofSave"></button>
+        </header>
+        <div class="proof-images">
+          <div id="proofStage" tabindex="0" role="group" aria-label="原图校片，原尺寸下拖动画面或用方向键移动">
+            <canvas id="proofCanvas" role="img" aria-label="当前成片"></canvas>
+            <div class="proof-divider" aria-hidden="true"><span>‹　›</span></div>
+            <input type="range" id="proofSplit" min="0" max="100" value="50" aria-label="左侧对照占比" hidden>
+          </div>
+        </div>
+        <div class="proof-info">
+          <span id="proofDimensions"></span>
+          <span id="proofStatus" role="status"></span>
+          <button type="button" id="proofZoom" aria-pressed="false">原尺寸</button>
+        </div>
+        <div class="proof-controls">
+          <div class="proof-gaps" role="group" aria-label="所选接缝宽度，输出像素">
+            <select id="proofJoint" aria-label="要处理的接缝"></select>
+            <span>px</span>
+            <button type="button" data-gap="0">0</button>
+            <button type="button" data-gap="6">6</button>
+            <button type="button" data-gap="12">12</button>
+            <button type="button" data-gap="24">24</button>
+            <button type="button" data-gap="48">48</button>
+          </div>
+          <div class="proof-modes" role="group" aria-label="查看方式">
+            <button type="button" data-mode="whole">整幅</button>
+            <button type="button" data-mode="joint">拖线比缝</button>
+            <button type="button" data-mode="tone">拖线比色</button>
+          </div>
+          <button type="button" id="proofHold" aria-pressed="false">
+            <svg width="21" height="18" viewBox="0 0 24 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+              <path d="M1 10Q12 -5 23 10Q12 25 1 10Z"/><circle cx="12" cy="10" r="3.3"/>
+            </svg>
+            按住看原图
+          </button>
+        </div>
+        <footer class="proof-footer">
+          <button type="button" id="proofBack" autofocus>← 返回设置</button>
+          <span id="proofFeedback" role="status"></span>
+        </footer>
+      </div>
     </dialog>
 
     <div id="toastRegion" class="toast-region" role="status" aria-live="polite"></div>

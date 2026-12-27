@@ -47,6 +47,47 @@
     };
   }
 
+  // Identify shared edges before scaling. A gap must never turn into a
+  // printable seam just because two edges round to the same output pixel.
+  function getProofSeams(nodes, bounds, dims) {
+    if (!bounds || nodes.length < 2) return [];
+    const seams = [];
+    for (const vertical of [true, false]) {
+      const axis = vertical ? "x" : "y", span = vertical ? "y" : "x";
+      const size = vertical ? "w" : "h", length = vertical ? "h" : "w";
+      const along = vertical ? dims.height / bounds.height : dims.width / bounds.width;
+      const across = vertical ? dims.width / bounds.width : dims.height / bounds.height;
+      const origin = vertical ? bounds.minX : bounds.minY;
+      const top = vertical ? bounds.minY : bounds.minX;
+      const edges = new Map();
+      for (const node of nodes) {
+        if (!edges.has(node[axis])) edges.set(node[axis], []);
+        edges.get(node[axis]).push(node);
+      }
+      const parts = [];
+      for (const a of nodes) {
+        const joint = a[axis] + a[size];
+        for (const b of edges.get(joint) || []) {
+          const start = Math.round((Math.max(a[span], b[span]) - top) * along);
+          const end = Math.round((Math.min(a[span] + a[length], b[span] + b[length]) - top) * along);
+          const at = Math.round((joint - origin) * across);
+          const depth = Math.min(at - Math.round((a[axis] - origin) * across),
+            Math.round((b[axis] + b[size] - origin) * across) - at);
+          if (end > start && depth > 0) parts.push({ vertical, at, start, end, maxGap: depth * 2 });
+        }
+      }
+      parts.sort((a, b) => a.at - b.at || a.start - b.start);
+      for (const part of parts) {
+        const prior = seams[seams.length - 1];
+        if (prior && prior.vertical === vertical && prior.at === part.at && prior.end === part.start) {
+          prior.end = part.end;
+          prior.maxGap = Math.min(prior.maxGap, part.maxGap);
+        } else seams.push(part);
+      }
+    }
+    return seams.sort((a, b) => (b.end - b.start) - (a.end - a.start));
+  }
+
   function getPreviewDimensions(width, height, maxSide) {
     const limit = maxSide == null ? PREVIEW_MAX_SIDE : maxSide;
     if (!(width > 0 && height > 0 && limit > 0)) {
@@ -514,6 +555,7 @@
     clamp,
     getBounds,
     getExportDimensions,
+    getProofSeams,
     getPreviewDimensions,
     formatBytes,
     formatScalePercent,
